@@ -1,0 +1,1597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8-Channel Paper Tape Punch & Reader v4.2.6</title>
+<style>
+:root{
+  --bg:#141414;
+  --panel:#262626;
+  --panel2:#181818;
+  --text:#f5f5f5;
+  --muted:#b8b8b8;
+  --accent:#f2c14e;
+  --accent2:#69b3ad;
+  --danger:#df654a;
+  --tape:#ead9a6;
+  --tape-edge:#b79d61;
+  --hole:#111;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Arial,Helvetica,sans-serif}
+body{
+  background:linear-gradient(135deg,#0d0d0d,#252525);
+  color:var(--text);
+  overflow-x:hidden;
+}
+header{
+  padding:20px 24px;
+  background:#0d0d0d;
+  border-bottom:1px solid #444;
+}
+header h1{margin:0 0 5px;font-size:clamp(1.35rem,3vw,2rem)}
+header p{margin:0;color:var(--muted)}
+main{
+  width:min(1450px,96vw);
+  max-width:96vw;
+  margin:20px auto 36px;
+  display:grid;
+  gap:18px;
+}
+.panel{
+  min-width:0;
+  max-width:100%;
+  overflow:hidden;
+  background:var(--panel);
+  border:1px solid #444;
+  border-radius:12px;
+  padding:16px;
+  box-shadow:0 8px 24px rgba(0,0,0,.25);
+}
+h2,h3{margin-top:0}
+label strong{display:inline-block;margin-bottom:6px}
+textarea{
+  width:100%;
+  min-height:100px;
+  resize:vertical;
+  background:#111;
+  color:#fff;
+  border:1px solid #555;
+  border-radius:8px;
+  padding:12px;
+  font:16px/1.4 Consolas,monospace;
+}
+button,select,.file-label,input[type=text]{
+  border-radius:8px;
+  border:1px solid #666;
+  padding:10px 13px;
+  font-weight:700;
+}
+button,.file-label{
+  background:var(--accent);
+  color:#1b1b1b;
+  cursor:pointer;
+}
+button.secondary,.file-label.secondary{background:var(--accent2)}
+button.neutral{background:#5a5a5a;color:#fff}
+button.danger{background:var(--danger);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+select,input[type=text]{background:#111;color:#fff}
+input[type=file]{display:none}
+.row,.button-row,.options{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px;
+}
+.options{color:var(--muted)}
+.mode-grid{display:grid;grid-template-columns:1fr;gap:16px}
+.punch-console{
+  background:var(--panel2);
+  border:1px solid #555;
+  border-radius:10px;
+  padding:16px;
+}
+.channel-grid{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(110px,1fr));
+  gap:10px;
+  margin:14px 0;
+}
+.channel-toggle{
+  min-height:58px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  background:#454545;
+  color:#fff;
+  border:2px solid #666;
+}
+.channel-toggle.active{
+  background:var(--accent);
+  color:#111;
+  border-color:#fff;
+}
+.channel-dot{
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  border:2px solid currentColor;
+}
+.channel-toggle.active .channel-dot{background:#111}
+.readouts{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:8px;
+  margin:14px 0;
+}
+.readout{
+  background:#101010;
+  border:1px solid #444;
+  border-radius:8px;
+  padding:10px;
+  text-align:center;
+}
+.readout strong{
+  display:block;
+  margin-bottom:5px;
+  color:var(--accent);
+  font-size:.8rem;
+}
+.readout span{font:16px Consolas,monospace}
+.status{min-height:24px;color:#f6d365;font-weight:700}
+.help{color:var(--muted);line-height:1.45}
+.reader-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.table-wrap{
+  overflow:auto;
+  max-height:380px;
+  border:1px solid #484848;
+  border-radius:8px;
+}
+table{width:100%;border-collapse:collapse;font:13px Consolas,monospace}
+th,td{padding:8px 9px;border-bottom:1px solid #444;text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:#181818;color:var(--accent);z-index:1}
+footer{text-align:center;color:#999;padding:12px 18px 24px}
+
+/* Screen tape */
+.tape-toolbar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px;
+  margin-bottom:10px;
+}
+.tape-shell{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow-x:auto;
+  overflow-y:hidden;
+  overscroll-behavior-x:contain;
+  background:#101010;
+  border-radius:10px;
+  padding:22px 12px 20px;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-gutter:stable both-edges;
+  cursor:grab;
+}
+.tape-shell:active{cursor:grabbing}
+.tape-shell::-webkit-scrollbar{height:16px}
+.tape-shell::-webkit-scrollbar-track{background:#2c2c2c;border-radius:8px}
+.tape-shell::-webkit-scrollbar-thumb{background:#999;border-radius:8px;border:2px solid #2c2c2c}
+.tape{
+  --scale:1;
+  display:inline-flex;
+  width:max-content;
+  min-width:100%;
+  flex-wrap:nowrap;
+  padding:calc(22px * var(--scale)) calc(18px * var(--scale)) calc(44px * var(--scale));
+  background:
+    linear-gradient(to bottom,rgba(255,255,255,.14),transparent 10%,transparent 90%,rgba(0,0,0,.12)),
+    var(--tape);
+  border-top:calc(5px * var(--scale)) solid var(--tape-edge);
+  border-bottom:calc(5px * var(--scale)) solid var(--tape-edge);
+}
+.leader{
+  width:calc(48px * var(--scale));
+  flex:0 0 calc(48px * var(--scale));
+  background-image:radial-gradient(circle,#202020 0 calc(3px * var(--scale)),transparent calc(3.5px * var(--scale)));
+  background-size:calc(18px * var(--scale)) calc(18px * var(--scale));
+  background-position:center;
+}
+.bit-labels{
+  display:grid;
+  grid-template-rows:repeat(4,calc(28px * var(--scale))) calc(18px * var(--scale)) repeat(4,calc(28px * var(--scale)));
+  align-items:center;
+  flex:0 0 calc(52px * var(--scale));
+  color:#40351f;
+  font:700 calc(12px * var(--scale)) Consolas,monospace;
+}
+.char-column{
+  position:relative;
+  width:calc(48px * var(--scale));
+  flex:0 0 calc(48px * var(--scale));
+  border-left:1px dashed rgba(0,0,0,.14);
+  display:grid;
+  grid-template-rows:repeat(4,calc(28px * var(--scale))) calc(18px * var(--scale)) repeat(4,calc(28px * var(--scale)));
+  align-items:center;
+  justify-items:center;
+  padding:0 calc(4px * var(--scale));
+}
+.char-column.active-frame{
+  outline:calc(4px * var(--scale)) solid var(--accent);
+  outline-offset:calc(-2px * var(--scale));
+  background:rgba(255,202,58,.22);
+}
+.hole{
+  width:calc(18px * var(--scale));
+  height:calc(18px * var(--scale));
+  border-radius:50%;
+  border:1px solid rgba(0,0,0,.3);
+  background:rgba(255,255,255,.22);
+  padding:0;
+}
+.hole.punched{background:var(--hole);border-color:#000}
+.sprocket-hole{
+  width:calc(9px * var(--scale));
+  height:calc(9px * var(--scale));
+  border-radius:50%;
+  background:#111;
+  border:1px solid #000;
+}
+.char-label{
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:calc(-21px * var(--scale));
+  text-align:center;
+  color:#3b3222;
+  font:calc(12px * var(--scale)) Consolas,monospace;
+}
+
+.bit-pattern-label{
+  position:absolute;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:calc(-38px * var(--scale));
+  color:#5b4d32;
+  font:700 calc(9px * var(--scale)) Consolas,monospace;
+  white-space:nowrap;
+}
+
+/* print-only report */
+.print-report{display:none}
+
+@media(min-width:950px){
+  .mode-grid{grid-template-columns:1.05fr .95fr}
+  .reader-grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:720px){
+  .channel-grid{grid-template-columns:repeat(2,1fr)}
+  .readouts{grid-template-columns:repeat(2,1fr)}
+}
+
+@page{size:portrait;margin:8mm}
+@media print{
+  header,main>section:not(.print-report),footer{display:none!important}
+  body{background:#fff!important;color:#000!important;margin:0!important}
+  main{
+    display:block!important;
+    width:100%!important;
+    max-width:none!important;
+    margin:0!important;
+  }
+  .print-report{
+    display:block!important;
+    background:#fff!important;
+    color:#000!important;
+    border:0!important;
+    box-shadow:none!important;
+    padding:0!important;
+    overflow:visible!important;
+  }
+  .print-summary{
+    width:194mm;
+    margin:0 auto 5mm;
+    border:1px solid #555;
+    padding:3mm 4mm;
+    font:10pt Arial,sans-serif;
+    line-height:1.45;
+  }
+  .print-summary .message{
+    white-space:pre-wrap;
+    font-family:Consolas,monospace;
+    overflow-wrap:anywhere;
+  }
+  .print-table-wrap{width:194mm;margin:0 auto}
+  .print-table{
+    width:194mm;
+    border-collapse:collapse;
+    table-layout:fixed;
+    font-family:Consolas,monospace;
+    color:#000;
+  }
+  .print-table col.edge{width:2mm}
+  .print-table col.data{width:9mm}
+  .print-table col.sprocket{width:5mm}
+  .print-table col.char{width:15mm}
+  .print-table col.hex{width:16mm}
+  .print-table col.ascii{width:27mm}
+  .print-table col.parity{width:28mm}
+  .print-table col.frame{width:18mm}
+  .print-table th{
+    height:9mm;
+    padding:0;
+    text-align:center;
+    vertical-align:middle;
+    font:700 8pt Consolas,monospace;
+    border:0;
+    color:#000;
+  }
+  .print-table th.inside{
+    background:var(--tape)!important;
+    border-top:2px solid #000!important;
+    border-bottom:2px solid #000!important;
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important;
+  }
+  .print-table th.left-edge{border-left:2px solid #000!important}
+  .print-table th.right-edge{border-right:2px solid #000!important}
+  .print-table td{
+    height:10mm;
+    padding:0;
+    text-align:center;
+    vertical-align:middle;
+    box-sizing:border-box;
+    page-break-inside:avoid;
+    break-inside:avoid;
+  }
+  .print-table td.inside{
+    background:var(--tape)!important;
+    border-top:1px dashed rgba(0,0,0,.28);
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important;
+  }
+  .print-table td.left-edge{border-left:2px solid #000!important}
+  .print-table td.right-edge{border-right:2px solid #000!important}
+  .print-table tbody tr:last-child td.inside{border-bottom:2px solid #000!important}
+  .frame-cell{
+    background:#fff!important;
+    border:0!important;
+    text-align:left!important;
+    padding-left:3mm!important;
+    font:700 8pt Consolas,monospace!important;
+  }
+  .print-hole{
+    display:inline-block;
+    width:4.6mm;
+    height:4.6mm;
+    border:1px solid #000;
+    border-radius:50%;
+    background:#fff;
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important;
+  }
+  .print-hole.punched{background:#000!important}
+  .print-sprocket{
+    display:inline-block;
+    width:2.4mm;
+    height:2.4mm;
+    border-radius:50%;
+    border:1px solid #000;
+    background:#000;
+    -webkit-print-color-adjust:exact!important;
+    print-color-adjust:exact!important;
+  }
+  .print-char{font:700 9pt Consolas,monospace}
+  .print-meta{font:8pt Consolas,monospace;white-space:nowrap}
+  .print-parity{text-align:left!important;padding-left:3mm!important;font-weight:700}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>8-Channel Paper Tape Punch & Reader v4.2.6</h1>
+  <p>Production build • ASCII punch • visual 5×7 letter punch • manual 8-channel control • print-ready tape report</p>
+</header>
+
+<main>
+<section class="panel">
+  <div class="mode-grid">
+    <div>
+      <h2>Automatic Message Punch</h2>
+      <label for="messageInput"><strong>Message</strong></label>
+      <textarea id="messageInput" spellcheck="false">HELLO, WORLD!</textarea>
+
+      <div class="options" style="margin-top:10px">
+        <label>Punch mode
+          <select id="punchMode">
+            <option value="ascii" selected>ASCII / Data</option>
+            <option value="visual">Visual Letter Punch (5×7)</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="includeCrLf"> Add CR/LF</label>
+        <label>Parity
+          <select id="parityMode">
+            <option value="even" selected>Even</option>
+            <option value="odd">Odd</option>
+            <option value="none">No parity</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="channel8Top" checked> Channel 8 at top</label>
+      </div>
+      <p class="help" id="punchModeHelp" style="margin:10px 0 0">ASCII / Data mode punches one coded frame per character. Visual Letter Punch uses the seven data channels as a 5×7 dot matrix; Channel 8 is left blank and parity is not used.</p>
+
+      <div class="button-row" style="margin-top:12px">
+        <button id="punchMessageBtn">Punch Message</button>
+        <button id="clearMessageBtn" class="neutral">Clear Message</button>
+        <button id="saveMessageBtn" class="neutral">Save Message</button>
+        <label class="file-label neutral" for="loadMessageFile">Load Message</label>
+        <input id="loadMessageFile" type="file" accept=".txt,text/plain">
+        <button id="readBtn" class="secondary">Read Tape</button>
+        <button id="clearBtn" class="danger">Clear Tape</button>
+      </div>
+    </div>
+
+    <div class="punch-console">
+      <h2>Manual Punch Console</h2>
+      <div class="options">
+        <label><input type="checkbox" id="manualMode"> Enable manual mode</label>
+        <label><input type="checkbox" id="interpretAscii" checked> Interpret as ASCII</label>
+      </div>
+
+      <div id="channelGrid" class="channel-grid"></div>
+
+      <div class="readouts">
+        <div class="readout"><strong>Frame</strong><span id="frameReadout">0 / 0</span></div>
+        <div class="readout"><strong>Binary</strong><span id="binaryReadout">00000000</span></div>
+        <div class="readout"><strong>Octal</strong><span id="octalReadout">000</span></div>
+        <div class="readout"><strong>Decimal</strong><span id="decimalReadout">0</span></div>
+        <div class="readout"><strong>Hex</strong><span id="hexReadout">00</span></div>
+      </div>
+
+      <div class="button-row">
+        <button id="applyFrameBtn">Punch Character</button>
+        <button id="nextBtn" class="secondary">Next Character</button>
+        <button id="backBtn" class="neutral">Back</button>
+        <button id="forwardBtn" class="neutral">Forward</button>
+        <button id="insertBtn" class="neutral">Insert</button>
+        <button id="deleteBtn" class="danger">Delete</button>
+      </div>
+
+      <div id="manualInfo" class="status"></div>
+    </div>
+  </div>
+
+  <div class="options" style="margin-top:14px">
+    <strong>Print options:</strong>
+    <label><input type="checkbox" id="printFrameNumbers" checked> Line numbers</label>
+    <label><input type="checkbox" id="printCharacters" checked> Character</label>
+    <label><input type="checkbox" id="printHex"> Hex</label>
+    <label><input type="checkbox" id="printAscii" checked> ASCII</label>
+    <label><input type="checkbox" id="printParity" checked> Parity</label>
+  </div>
+
+  <div class="button-row" style="margin-top:10px">
+    <button id="printBtn" class="neutral">Print Vertical Tape</button>
+    <button id="bannerPdfBtn" class="secondary">Save Banner PDF (No Breaks)</button>
+    <button id="saveBtn" class="neutral">Save Tape File</button>
+    <label class="file-label secondary" for="loadFile">Load Tape File</label>
+    <input id="loadFile" type="file" accept=".json,.tape,.txt,application/json,text/plain">
+  </div>
+
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+</section>
+
+<section class="panel">
+  <h2>Punched Tape</h2>
+
+  <div class="tape-toolbar">
+    <label>Zoom
+      <select id="tapeZoom">
+        <option value="0.5">50%</option>
+        <option value="0.75">75%</option>
+        <option value="1" selected>100%</option>
+        <option value="1.5">150%</option>
+        <option value="2">200%</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="followEnd" checked> Follow tape end</label>
+    <button id="tapeBackBtn" type="button" class="neutral" title="Move tape view backward">◀ Back</button>
+        <button id="goBeginningBtn" class="neutral" type="button">⏮ Go to Beginning</button>
+    <button id="tapeForwardBtn" type="button" class="neutral" title="Move tape view forward">Forward ▶</button>
+    <button id="scrollBannerBtn" type="button" class="secondary">Start Scrolling Banner</button>
+<label style="margin-left:10px"><input type="checkbox" id="wrapBanner" checked> Wrap Around</label>
+    <label>Banner speed
+      <select id="bannerSpeed">
+        <option value="20">Slow</option>
+        <option value="45" selected>Medium</option>
+        <option value="90">Fast</option>
+        <option value="160">Extra Fast</option>
+      </select>
+    </label>
+  </div>
+  <p class="help"><strong>Follow tape end:</strong> automatically keeps the newest/rightmost tape visible while punching or updating the tape. Turn it off for manual navigation or banner viewing.</p>
+
+  <div class="tape-shell" id="tapeShell">
+    <div id="tape" class="tape"></div>
+  </div>
+
+  <p class="help">The smaller centre hole is the sprocket/feed hole and is always present. The 7-bit binary value is printed below every frame so the visible holes can be checked against the stored ASCII data. Automatic No Parity mode leaves Channel 8 blank; Manual Mode can still punch Channel 8 directly. Scrolling Banner moves the tape automatically; enable Wrap Around to restart from the beginning continuously. Banner PDF saves the entire tape on one continuous PDF page with no page breaks.</p>
+</section>
+
+<section class="panel reader-grid">
+  <div>
+    <div class="row" style="justify-content:space-between;align-items:end;margin-bottom:8px">
+      <label for="decodedOutput"><strong>Decoded message</strong></label>
+      <button id="readBtnDecode" class="secondary" type="button">Read Tape</button>
+    </div>
+    <textarea id="decodedOutput" readonly></textarea>
+  </div>
+
+  <div>
+    <strong>Frame data</strong>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Character</th><th>ASCII</th><th>Hex</th><th>8 bits</th><th>Parity bit</th><th>Status</th></tr>
+        </thead>
+        <tbody id="frameTable"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>7-Bit ASCII Chart</h2>
+  <div class="table-wrap" style="max-height:520px">
+    <table>
+      <thead><tr><th>Dec</th><th>Hex</th><th>Binary</th><th>Character / Name</th></tr></thead>
+      <tbody id="asciiChart"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel help">
+  <h2>Manual operation</h2>
+  <p>Enable Manual Mode, select any of the eight channel buttons, then press Punch Character. Channel 8 remains fully independent in Manual Mode, even when No Parity is selected.</p>
+</section>
+
+<section class="panel print-report" id="printReport">
+  <div class="print-summary">
+    <div><strong>Title:</strong> 8-Channel Paper Tape Punch & Reader v4.2.6</div>
+    <div><strong>Text message:</strong> <span class="message" id="printMessageText"></span></div>
+    <div><strong>Parity mode:</strong> <span id="printParityText"></span></div>
+    <div><strong>Characters:</strong> <span id="printCharacterCount"></span></div>
+    <div><strong>Total punched data holes:</strong> <span id="printHoleCount"></span></div>
+    <div><strong>Printed:</strong> <span id="printDateTime"></span></div>
+  </div>
+
+  <div class="print-table-wrap">
+    <table class="print-table" id="printTapeTable"></table>
+  </div>
+</section>
+</main>
+
+<footer>© Glen Carruthers 2026 • 8-Channel Paper Tape Punch & Reader v4.2.6 • Offline HTML application</footer>
+
+<script>
+(() => {
+'use strict';
+
+const $ = id => document.getElementById(id);
+
+const els = {
+  message:$('messageInput'),
+  decoded:$('decodedOutput'),
+  tape:$('tape'),
+  tapeShell:$('tapeShell'),
+  table:$('frameTable'),
+  ascii:$('asciiChart'),
+  status:$('status'),
+  readBtn:$('readBtn'),
+  manualInfo:$('manualInfo'),
+  punchMode:$('punchMode'),
+  parity:$('parityMode'),
+  channel8Top:$('channel8Top'),
+  manual:$('manualMode'),
+  interpretAscii:$('interpretAscii'),
+  includeCrLf:$('includeCrLf'),
+  channelGrid:$('channelGrid'),
+  frameReadout:$('frameReadout'),
+  binaryReadout:$('binaryReadout'),
+  octalReadout:$('octalReadout'),
+  decimalReadout:$('decimalReadout'),
+  hexReadout:$('hexReadout'),
+  loadFile:$('loadFile'),
+  loadMessageFile:$('loadMessageFile'),
+  printFrameNumbers:$('printFrameNumbers'),
+  printCharacters:$('printCharacters'),
+  printHex:$('printHex'),
+  printAscii:$('printAscii'),
+  printParity:$('printParity'),
+  zoom:$('tapeZoom'),
+  followEnd:$('followEnd'),
+  goBeginningBtn:$('goBeginningBtn'),
+  tapeBackBtn:$('tapeBackBtn'),
+  tapeForwardBtn:$('tapeForwardBtn'),
+  scrollBannerBtn:$('scrollBannerBtn'),
+  bannerSpeed:$('bannerSpeed'),
+  wrapBanner:$('wrapBanner'),
+  bannerPdfBtn:$('bannerPdfBtn'),
+  printTable:$('printTapeTable')
+};
+
+let frames=[];
+let bannerScrolling=false;
+let currentFrame=0;
+let manualPattern=0;
+let sourceMessage='';
+let visualFrameLabels=[];
+let bannerAnimating=false;
+let bannerAnimationId=0;
+let bannerLastTime=0;
+let bannerPosition=0;
+
+const controlNames={
+  0:'NUL',1:'SOH',2:'STX',3:'ETX',4:'EOT',5:'ENQ',6:'ACK',7:'BEL',8:'BS',9:'TAB',
+  10:'LF',11:'VT',12:'FF',13:'CR',14:'SO',15:'SI',16:'DLE',17:'DC1',18:'DC2',
+  19:'DC3',20:'DC4',21:'NAK',22:'SYN',23:'ETB',24:'CAN',25:'EM',26:'SUB',
+  27:'ESC',28:'FS',29:'GS',30:'RS',31:'US',127:'DEL'
+};
+
+
+/* 5x7 visual punch font. Each string is one row, top to bottom. */
+const visualFont={
+  'A':['01110','10001','10001','11111','10001','10001','10001'],
+  'B':['11110','10001','10001','11110','10001','10001','11110'],
+  'C':['01111','10000','10000','10000','10000','10000','01111'],
+  'D':['11110','10001','10001','10001','10001','10001','11110'],
+  'E':['11111','10000','10000','11110','10000','10000','11111'],
+  'F':['11111','10000','10000','11110','10000','10000','10000'],
+  'G':['01111','10000','10000','10111','10001','10001','01110'],
+  'H':['10001','10001','10001','11111','10001','10001','10001'],
+  'I':['11111','00100','00100','00100','00100','00100','11111'],
+  'J':['00111','00010','00010','00010','10010','10010','01100'],
+  'K':['10001','10010','10100','11000','10100','10010','10001'],
+  'L':['10000','10000','10000','10000','10000','10000','11111'],
+  'M':['10001','11011','10101','10101','10001','10001','10001'],
+  'N':['10001','11001','10101','10011','10001','10001','10001'],
+  'O':['01110','10001','10001','10001','10001','10001','01110'],
+  'P':['11110','10001','10001','11110','10000','10000','10000'],
+  'Q':['01110','10001','10001','10001','10101','10010','01101'],
+  'R':['11110','10001','10001','11110','10100','10010','10001'],
+  'S':['01111','10000','10000','01110','00001','00001','11110'],
+  'T':['11111','00100','00100','00100','00100','00100','00100'],
+  'U':['10001','10001','10001','10001','10001','10001','01110'],
+  'V':['10001','10001','10001','10001','10001','01010','00100'],
+  'W':['10001','10001','10001','10101','10101','10101','01010'],
+  'X':['10001','10001','01010','00100','01010','10001','10001'],
+  'Y':['10001','10001','01010','00100','00100','00100','00100'],
+  'Z':['11111','00001','00010','00100','01000','10000','11111'],
+  '0':['01110','10001','10011','10101','11001','10001','01110'],
+  '1':['00100','01100','00100','00100','00100','00100','01110'],
+  '2':['01110','10001','00001','00010','00100','01000','11111'],
+  '3':['11110','00001','00001','01110','00001','00001','11110'],
+  '4':['00010','00110','01010','10010','11111','00010','00010'],
+  '5':['11111','10000','10000','11110','00001','00001','11110'],
+  '6':['01110','10000','10000','11110','10001','10001','01110'],
+  '7':['11111','00001','00010','00100','01000','01000','01000'],
+  '8':['01110','10001','10001','01110','10001','10001','01110'],
+  '9':['01110','10001','10001','01111','00001','00001','01110'],
+  ',':['00000','00000','00000','00000','00110','00100','01000'],
+  '.':['00000','00000','00000','00000','00000','01100','01100'],
+  '!':['00100','00100','00100','00100','00100','00000','00100'],
+  '?':['01110','10001','00001','00010','00100','00000','00100'],
+  '@':['01110','10001','10111','10101','10111','10000','01111'],
+  '-':['00000','00000','00000','11111','00000','00000','00000'],
+  ':':['00000','01100','01100','00000','01100','01100','00000'],
+  ';':['00000','01100','01100','00000','01100','00100','01000'],
+  '/':['00001','00010','00100','01000','10000','00000','00000'],
+  "'":['00100','00100','00000','00000','00000','00000','00000'],
+  '"':['01010','01010','00000','00000','00000','00000','00000'],
+  '(':['00010','00100','01000','01000','01000','00100','00010'],
+  ')':['01000','00100','00010','00010','00010','00100','01000'],
+  '+':['00000','00100','00100','11111','00100','00100','00000'],
+  '=':['00000','11111','00000','11111','00000','00000','00000'],
+  '_':['00000','00000','00000','00000','00000','00000','11111'],
+  ' ':['00000','00000','00000','00000','00000','00000','00000']
+};
+
+function visualTextToFrames(text){
+  const out=[];
+  const labels=[];
+  [...text].forEach(ch=>{
+    const key=ch.toUpperCase();
+    const glyph=visualFont[key]||visualFont['?'];
+    for(let col=0;col<5;col++){
+      let frame=0;
+      for(let row=0;row<7;row++){
+        if(glyph[row][col]==='1') frame|=(1<<(6-row));
+      }
+      out.push(frame);
+      labels.push(col===2?ch:'');
+    }
+    out.push(0); // one blank column between characters
+    labels.push('');
+  });
+  return {frames:out,labels};
+}
+
+function ones(value){
+  let count=0;
+  value&=255;
+  while(value){count+=value&1;value>>>=1}
+  return count;
+}
+
+function parityBit(data,mode){
+  const count=ones(data&127);
+  if(mode==='none')return 0;
+  if(mode==='even')return count%2;
+  return count%2===0?1:0;
+}
+
+function makeFrame(data){
+  data&=127;
+  return data|(parityBit(data,els.parity.value)<<7);
+}
+
+function validParity(frame){
+  if(els.parity.value==='none')return true;
+  const total=ones(frame);
+  return els.parity.value==='even' ? total%2===0 : total%2===1;
+}
+
+function displayChar(frame){
+  const value=frame&127;
+  if(value in controlNames)return controlNames[value];
+  if(value===32)return 'SP';
+  return String.fromCharCode(value);
+}
+
+function dataBits(frame){
+  return (frame&0x7F).toString(2).padStart(7,'0');
+}
+
+function decodedChar(frame){
+  const value=frame&127;
+  if(value===10)return '\n';
+  if(value===13)return '\r';
+  if(value===9)return '\t';
+  if(value<32||value===127)return `<${controlNames[value]||'CTRL'}>`;
+  return String.fromCharCode(value);
+}
+
+function bitOrder(){
+  return els.channel8Top.checked ? [7,6,5,4,3,2,1,0] : [6,5,4,3,2,1,0,7];
+}
+
+function channelLabel(bit){
+  if(bit===7){
+    if(els.punchMode.value==='visual')return 'CH8';
+    return els.manual.checked||els.parity.value==='none'?'CH8':'P';
+  }
+  return `CH${bit+1}`;
+}
+
+function setStatus(message){els.status.textContent=message}
+
+function textToFrames(text){
+  return [...text].map(ch=>{
+    const value=ch.codePointAt(0);
+    return makeFrame(value<=127?value:63);
+  });
+}
+
+function ensureFrame(){
+  if(frames.length===0){frames=[0];currentFrame=0}
+  currentFrame=Math.max(0,Math.min(currentFrame,frames.length-1));
+}
+
+function normalizeFramesForParity(){
+  if(els.parity.value==='none'){
+    frames=frames.map(frame=>frame&0x7F);
+  }else{
+    frames=frames.map(frame=>makeFrame(frame&0x7F));
+    manualPattern=makeFrame(manualPattern&0x7F);
+  }
+}
+
+function renderChannelConsole(){
+  els.channelGrid.innerHTML='';
+  bitOrder().forEach(bit=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='channel-toggle'+(((manualPattern>>bit)&1)?' active':'');
+    button.disabled=!els.manual.checked;
+    button.innerHTML=`<span class="channel-dot"></span><span>${channelLabel(bit)}</span>`;
+    button.addEventListener('click',()=>{
+      manualPattern^=(1<<bit);
+      renderChannelConsole();
+      updateReadouts();
+    });
+    els.channelGrid.appendChild(button);
+  });
+}
+
+function updateReadouts(){
+  const value=manualPattern&255;
+  els.frameReadout.textContent=frames.length?`${currentFrame+1} / ${frames.length}`:'0 / 0';
+  els.binaryReadout.textContent=value.toString(2).padStart(8,'0');
+  els.octalReadout.textContent=value.toString(8).padStart(3,'0');
+  els.decimalReadout.textContent=String(value);
+  els.hexReadout.textContent=value.toString(16).padStart(2,'0').toUpperCase();
+  els.manualInfo.textContent=els.manual.checked
+    ? `Selected pattern: ${value.toString(2).padStart(8,'0')}${els.interpretAscii.checked?` • ASCII: ${displayChar(value)}`:''}`
+    : '';
+}
+
+function renderScreenTape(){
+  els.tape.innerHTML='';
+
+  const leaderStart=document.createElement('div');
+  leaderStart.className='leader';
+  els.tape.appendChild(leaderStart);
+
+  const labels=document.createElement('div');
+  labels.className='bit-labels';
+  bitOrder().forEach((bit,index)=>{
+    const label=document.createElement('div');
+    label.textContent=channelLabel(bit);
+    labels.appendChild(label);
+    if(index===3){
+      const sprocketLabel=document.createElement('div');
+      sprocketLabel.textContent='SP';
+      labels.appendChild(sprocketLabel);
+    }
+  });
+  els.tape.appendChild(labels);
+
+  frames.forEach((storedFrame,index)=>{
+    const frame=Number(storedFrame)&0xFF;
+    const column=document.createElement('div');
+    column.className='char-column'+(els.manual.checked&&index===currentFrame?' active-frame':'');
+    column.title=`Frame ${index+1}`;
+
+    column.addEventListener('click',event=>{
+      if(event.target.classList.contains('hole'))return;
+      currentFrame=index;
+      manualPattern=frames[index];
+      renderAll(false);
+    });
+
+    bitOrder().forEach((bit,bitIndex)=>{
+      const hole=document.createElement('button');
+      hole.type='button';
+      hole.className='hole'+(((frame>>bit)&1)?' punched':'');
+      hole.title=`Frame ${index+1}, ${channelLabel(bit)}`;
+      hole.addEventListener('click',event=>{
+        event.stopPropagation();
+        if(!els.manual.checked){
+          setStatus('Enable Manual Mode to edit individual holes.');
+          return;
+        }
+        currentFrame=index;
+        frames[index]^=(1<<bit);
+        manualPattern=frames[index];
+        renderAll(false);
+      });
+      column.appendChild(hole);
+
+      if(bitIndex===3){
+        const sprocket=document.createElement('span');
+        sprocket.className='sprocket-hole';
+        sprocket.title='Sprocket/feed hole';
+        column.appendChild(sprocket);
+      }
+    });
+
+    const label=document.createElement('div');
+    label.className='char-label';
+    label.textContent=els.punchMode.value==='visual' ? (visualFrameLabels[index]||'') : (displayChar(frame)||'·');
+    column.appendChild(label);
+
+    const bitLabel=document.createElement('div');
+    bitLabel.className='bit-pattern-label';
+    bitLabel.textContent=els.punchMode.value==='visual' ? '' : dataBits(frame);
+    bitLabel.title=els.punchMode.value==='visual' ? 'Visual 5×7 punch column' : `ASCII ${frame&127} • 7-bit ${dataBits(frame)}`;
+    column.appendChild(bitLabel);
+
+    els.tape.appendChild(column);
+  });
+
+  const leaderEnd=document.createElement('div');
+  leaderEnd.className='leader';
+  els.tape.appendChild(leaderEnd);
+}
+
+function renderFrameTable(){
+  els.table.innerHTML='';
+  frames.forEach((frame,index)=>{
+    const data=frame&127;
+    const visual=els.punchMode.value==='visual';
+    const ok=visual?true:validParity(frame);
+    const status=visual?'VISUAL 5×7':(els.parity.value==='none'?'NOT CHECKED':(ok?'OK':'PARITY ERROR'));
+
+    const row=document.createElement('tr');
+    const values=[
+      index+1,
+      visual?(visualFrameLabels[index]||'') : displayChar(frame),
+      visual?'—':data,
+      visual?'—':('0x'+data.toString(16).padStart(2,'0').toUpperCase()),
+      frame.toString(2).padStart(8,'0'),
+      visual?'—':((frame>>7)&1),
+      status
+    ];
+
+    values.forEach((value,col)=>{
+      const cell=document.createElement('td');
+      cell.textContent=value;
+      if(col===6&&!ok&&!visual&&els.parity.value!=='none'){
+        cell.style.color='#ff8a75';
+        cell.style.fontWeight='700';
+      }
+      row.appendChild(cell);
+    });
+    els.table.appendChild(row);
+  });
+}
+
+function renderPrintReport(){
+  $('printMessageText').textContent=els.message.value||'(blank)';
+  const visual=els.punchMode.value==='visual';
+  $('printParityText').textContent=visual?'VISUAL 5×7 • NO ASCII / NO PARITY':(els.parity.value==='none'?'NO PARITY':els.parity.value.toUpperCase());
+  $('printCharacterCount').textContent=String(visual?sourceMessage.length:frames.length);
+  $('printHoleCount').textContent=String(frames.reduce((sum,frame)=>sum+ones(frame),0));
+  $('printDateTime').textContent=new Date().toLocaleString();
+
+  const table=els.printTable;
+  table.innerHTML='';
+
+  const colgroup=document.createElement('colgroup');
+  [
+    'edge',
+    'data','data','data','data',
+    'sprocket',
+    'data','data','data','data',
+    'char','hex','ascii','parity',
+    'edge','frame'
+  ].forEach(className=>{
+    const col=document.createElement('col');
+    col.className=className;
+    colgroup.appendChild(col);
+  });
+  table.appendChild(colgroup);
+
+  const thead=document.createElement('thead');
+  const headerRow=document.createElement('tr');
+  // Visual 5×7 glyphs are printed on a vertical tape. Reverse the channel
+  // order only for Visual mode so the glyph is upright when the PDF is viewed.
+  // ASCII/data mode keeps the normal physical channel order.
+  const bits=visual ? bitOrder().slice().reverse() : bitOrder();
+
+  const headers=[
+    {text:'',className:'inside left-edge'},
+    ...bits.slice(0,4).map(bit=>({text:`CH${bit+1}`,className:'inside'})),
+    {text:'SP',className:'inside'},
+    ...bits.slice(4).map(bit=>({text:`CH${bit+1}`,className:'inside'})),
+    {text:els.printCharacters.checked?'CHAR':'',className:'inside'},
+    {text:els.printHex.checked?'HEX':'',className:'inside'},
+    {text:els.printAscii.checked?'ASCII':'',className:'inside'},
+    {text:els.printParity.checked?'PARITY':'',className:'inside'},
+    {text:'',className:'inside right-edge'},
+    {text:els.printFrameNumbers.checked?'LINE #':'',className:'frame-cell'}
+  ];
+
+  headers.forEach(item=>{
+    const th=document.createElement('th');
+    th.className=item.className;
+    th.textContent=item.text;
+    headerRow.appendChild(th);
+  });
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+
+  const tbody=document.createElement('tbody');
+
+  frames.forEach((frame,index)=>{
+    const row=document.createElement('tr');
+
+    const left=document.createElement('td');
+    left.className='inside left-edge';
+    row.appendChild(left);
+
+    bits.forEach((bit,bitIndex)=>{
+      const td=document.createElement('td');
+      td.className='inside';
+
+      const hole=document.createElement('span');
+      hole.className='print-hole'+(((frame>>bit)&1)?' punched':'');
+      td.appendChild(hole);
+      row.appendChild(td);
+
+      if(bitIndex===3){
+        const sprocketTd=document.createElement('td');
+        sprocketTd.className='inside';
+        const sprocket=document.createElement('span');
+        sprocket.className='print-sprocket';
+        sprocketTd.appendChild(sprocket);
+        row.appendChild(sprocketTd);
+      }
+    });
+
+    const charCell=document.createElement('td');
+    charCell.className='inside print-char';
+    charCell.textContent=els.printCharacters.checked?(visual?(visualFrameLabels[index]||''):displayChar(frame)):'';
+    row.appendChild(charCell);
+
+    const hexCell=document.createElement('td');
+    hexCell.className='inside print-meta';
+    hexCell.textContent=els.printHex.checked&&!visual?(frame&255).toString(16).padStart(2,'0').toUpperCase():'';
+    row.appendChild(hexCell);
+
+    const asciiCell=document.createElement('td');
+    asciiCell.className='inside print-meta';
+    asciiCell.textContent=els.printAscii.checked?(visual?'VISUAL':`ASCII ${String(frame&127).padStart(3,'0')}`):'';
+    row.appendChild(asciiCell);
+
+    const parityCell=document.createElement('td');
+    parityCell.className='inside print-meta print-parity';
+    parityCell.textContent=els.printParity.checked
+      ? (visual?'NONE':(els.parity.value==='none'?'NO PARITY':els.parity.value.toUpperCase()))
+      : '';
+    row.appendChild(parityCell);
+
+    const right=document.createElement('td');
+    right.className='inside right-edge';
+    row.appendChild(right);
+
+    const frameCell=document.createElement('td');
+    frameCell.className='frame-cell';
+    frameCell.textContent=els.printFrameNumbers.checked?`#${index+1}`:'';
+    row.appendChild(frameCell);
+
+    tbody.appendChild(row);
+  });
+
+  table.appendChild(tbody);
+}
+
+
+function goToTapeBeginning(){
+  if(!els.tapeShell)return;
+  els.tapeShell.scrollLeft=0;
+  requestAnimationFrame(()=>{ els.tapeShell.scrollLeft=0; });
+}
+
+function renderAll(follow=true){
+  frames=frames.map(frame=>Number(frame)&0xFF);
+  renderChannelConsole();
+  updateReadouts();
+  renderScreenTape();
+  renderFrameTable();
+  renderPrintReport();
+
+  if(follow&&els.followEnd.checked&&!bannerScrolling){
+    requestAnimationFrame(()=>{els.tapeShell.scrollLeft=els.tapeShell.scrollWidth});
+  }
+}
+
+function updateModeControls(){
+  const visual=els.punchMode.value==='visual';
+  els.parity.disabled=visual;
+  els.includeCrLf.disabled=visual;
+  els.readBtn && (els.readBtn.disabled=visual);
+  if(visual){
+    els.manual.checked=false;
+    els.manual.disabled=true;
+    els.interpretAscii.checked=false;
+    $('punchModeHelp').textContent='Visual Letter Punch: each character is drawn as a 5×7 hole pattern across six tape columns (five pattern columns plus one space). Channel 8 is blank. ASCII, CR/LF and parity are not used.';
+  }else{
+    els.manual.disabled=false;
+    els.interpretAscii.checked=true;
+    $('punchModeHelp').textContent='ASCII / Data mode punches one coded frame per character. Visual Letter Punch uses the seven data channels as a 5×7 dot matrix; Channel 8 is left blank and parity is not used.';
+  }
+}
+
+function punchMessage(){
+  stopScrollingBanner();
+  sourceMessage=els.message.value;
+  if(els.punchMode.value==='visual'){
+    const visual=visualTextToFrames(sourceMessage);
+    frames=visual.frames;
+    visualFrameLabels=visual.labels;
+    currentFrame=Math.max(0,frames.length-1);
+    manualPattern=frames[currentFrame]||0;
+    els.decoded.value='Visual letter punch mode — hole pattern is not ASCII data.';
+    renderAll();
+    setStatus(`Visually punched ${sourceMessage.length} character${sourceMessage.length===1?'':'s'} as ${frames.length} tape columns. No ASCII or parity used.`);
+    return;
+  }
+  visualFrameLabels=[];
+  const text=sourceMessage+(els.includeCrLf.checked?'\r\n':'');
+  frames=textToFrames(text);
+  currentFrame=Math.max(0,frames.length-1);
+  manualPattern=frames[currentFrame]||0;
+  renderAll();
+  setStatus(`Punched ${frames.length} frame${frames.length===1?'':'s'} using ${els.parity.value} parity.`);
+}
+
+function readTape(){
+  if(els.punchMode.value==='visual'){
+    els.decoded.value='Visual letter punch mode — this tape is a visible 5×7 hole pattern, not ASCII-coded data.';
+    setStatus('Visual Letter Punch is not ASCII encoded, so the ASCII reader is disabled.');
+    return;
+  }
+  els.decoded.value=frames.map(decodedChar).join('');
+  if(els.parity.value==='none'){
+    setStatus(`Read ${frames.length} frames with parity checking disabled.`);
+    return;
+  }
+  const errors=frames.filter(frame=>!validParity(frame)).length;
+  setStatus(errors
+    ? `Read ${frames.length} frames with ${errors} parity error${errors===1?'':'s'}.`
+    : `Read ${frames.length} frames. All parity checks passed.`);
+}
+
+function applyFrame(){
+  if(!els.manual.checked){setStatus('Enable Manual Mode first.');return}
+  ensureFrame();
+  frames[currentFrame]=manualPattern&255;
+  renderAll(false);
+  setStatus(`Punched manual pattern into frame ${currentFrame+1}.`);
+}
+
+function nextFrame(){
+  if(!els.manual.checked){setStatus('Enable Manual Mode first.');return}
+  if(currentFrame<frames.length-1)currentFrame++;
+  else{frames.push(0);currentFrame=frames.length-1}
+  manualPattern=frames[currentFrame];
+  renderAll();
+  setStatus(`Current frame: ${currentFrame+1}.`);
+}
+
+function back(){
+  if(!frames.length)return;
+  if(currentFrame>0)currentFrame--;
+  manualPattern=frames[currentFrame];
+  renderAll(false);
+}
+
+function forward(){
+  if(!frames.length)return;
+  if(currentFrame<frames.length-1)currentFrame++;
+  manualPattern=frames[currentFrame];
+  renderAll(false);
+}
+
+function insertFrame(){
+  if(!els.manual.checked){setStatus('Enable Manual Mode first.');return}
+  frames.splice(currentFrame,0,0);
+  manualPattern=0;
+  renderAll(false);
+  setStatus(`Inserted blank frame ${currentFrame+1}.`);
+}
+
+function deleteFrame(){
+  if(!els.manual.checked||!frames.length)return;
+  frames.splice(currentFrame,1);
+  currentFrame=Math.max(0,Math.min(currentFrame,frames.length-1));
+  manualPattern=frames[currentFrame]||0;
+  renderAll(false);
+  setStatus('Frame deleted.');
+}
+
+function clearTape(){
+  stopScrollingBanner();
+  frames=[];
+  currentFrame=0;
+  manualPattern=0;
+  sourceMessage='';
+  visualFrameLabels=[];
+  els.decoded.value='';
+  renderAll(false);
+  setStatus('Tape cleared.');
+}
+
+function saveMessage(){
+  const text=els.message.value;
+  const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='paper-tape-message.txt';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  setStatus(`Saved message text (${text.length} character${text.length===1?'':'s'}).`);
+}
+
+async function loadMessage(file){
+  try{
+    const text=await file.text();
+    els.message.value=text;
+    els.message.focus();
+    renderPrintReport();
+    setStatus(`Loaded message text from ${file.name} (${text.length} character${text.length===1?'':'s'}).`);
+  }catch(error){
+    setStatus(`Could not load message file: ${error.message}`);
+  }finally{
+    els.loadMessageFile.value='';
+  }
+}
+
+function saveTape(){
+  const data={
+    format:'8-channel-paper-tape',
+    version:4.11,
+    created:new Date().toISOString(),
+    punchMode:els.punchMode.value,
+    sourceMessage,
+    visualFrameLabels,
+    parityMode:els.parity.value,
+    channel8Top:els.channel8Top.checked,
+    frames
+  };
+
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='paper-tape-v4.1.2.json';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function loadTape(file){
+  try{
+    const text=await file.text();
+    let loaded;
+
+    try{
+      const parsed=JSON.parse(text);
+      loaded=Array.isArray(parsed)?parsed:parsed.frames;
+      if(parsed.punchMode)els.punchMode.value=parsed.punchMode;
+      sourceMessage=parsed.sourceMessage||'';
+      visualFrameLabels=Array.isArray(parsed.visualFrameLabels)?parsed.visualFrameLabels:[];
+      if(parsed.parityMode)els.parity.value=parsed.parityMode;
+      if(typeof parsed.channel8Top==='boolean')els.channel8Top.checked=parsed.channel8Top;
+    }catch{
+      loaded=textToFrames(text);
+    }
+
+    if(!Array.isArray(loaded))throw new Error('No frames found');
+
+    frames=loaded.map(value=>Math.max(0,Math.min(255,Number(value)||0)));
+    updateModeControls();
+    if(els.punchMode.value!=='visual')normalizeFramesForParity();
+    currentFrame=Math.max(0,frames.length-1);
+    manualPattern=frames[currentFrame]||0;
+    renderAll();
+    readTape();
+    setStatus(`Loaded ${frames.length} frames from ${file.name}${els.punchMode.value==='visual'?' in Visual Letter Punch mode':''}.`);
+  }catch(error){
+    setStatus(`Could not load file: ${error.message}`);
+  }finally{
+    els.loadFile.value='';
+  }
+}
+
+function renderAsciiChart(){
+  els.ascii.innerHTML='';
+  for(let value=0;value<128;value++){
+    const row=document.createElement('tr');
+    const name=value in controlNames?controlNames[value]:(value===32?'SPACE':String.fromCharCode(value));
+    [
+      value,
+      '0x'+value.toString(16).padStart(2,'0').toUpperCase(),
+      value.toString(2).padStart(7,'0'),
+      name
+    ].forEach(item=>{
+      const cell=document.createElement('td');
+      cell.textContent=item;
+      row.appendChild(cell);
+    });
+    els.ascii.appendChild(row);
+  }
+}
+
+
+function pdfNum(n){
+  return Number(n.toFixed(2)).toString();
+}
+
+function pdfCircle(cx,cy,r,fill=true){
+  const k=.5522847498*r;
+  return `${pdfNum(cx+r)} ${pdfNum(cy)} m ${pdfNum(cx+r)} ${pdfNum(cy+k)} ${pdfNum(cx+k)} ${pdfNum(cy+r)} ${pdfNum(cx)} ${pdfNum(cy+r)} c ${pdfNum(cx-k)} ${pdfNum(cy+r)} ${pdfNum(cx-r)} ${pdfNum(cy+k)} ${pdfNum(cx-r)} ${pdfNum(cy)} c ${pdfNum(cx-r)} ${pdfNum(cy-k)} ${pdfNum(cx-k)} ${pdfNum(cy-r)} ${pdfNum(cx)} ${pdfNum(cy-r)} c ${pdfNum(cx+k)} ${pdfNum(cy-r)} ${pdfNum(cx+r)} ${pdfNum(cy-k)} ${pdfNum(cx+r)} ${pdfNum(cy)} c ${fill?'f':'S'}\n`;
+}
+
+function buildBannerPdf(){
+  if(!frames.length){
+    setStatus('There is no punched tape to save as a banner PDF.');
+    return null;
+  }
+
+  // One long PDF page. Keep within the standard PDF 14,400-point page limit.
+  const margin=24;
+  const naturalFrameW=18;
+  const naturalWidth=margin*2+frames.length*naturalFrameW;
+  const maxWidth=14300;
+  const scale=Math.min(1,maxWidth/naturalWidth);
+  const frameW=naturalFrameW*scale;
+  const pageW=Math.min(maxWidth,margin*2+frames.length*frameW);
+  const pageH=238;
+  const tapeTop=30;
+  const tapeBottom=pageH-30;
+  const tapeH=tapeBottom-tapeTop;
+  const bits=bitOrder(); // match the horizontal on-screen tape orientation
+  const rowStep=tapeH/9;
+  const holeR=Math.max(2.2,Math.min(6,frameW*.29));
+  const sprocketR=Math.max(1.5,Math.min(3,frameW*.17));
+
+  let c='q\n';
+  // paper tape fill and edge lines
+  c+='0.918 0.851 0.651 rg\n';
+  c+=`${pdfNum(margin/2)} ${pdfNum(tapeTop)} ${pdfNum(pageW-margin)} ${pdfNum(tapeH)} re f\n`;
+  c+='0.45 0.36 0.18 RG 2 w\n';
+  c+=`${pdfNum(margin/2)} ${pdfNum(tapeTop)} m ${pdfNum(pageW-margin/2)} ${pdfNum(tapeTop)} l S\n`;
+  c+=`${pdfNum(margin/2)} ${pdfNum(tapeBottom)} m ${pdfNum(pageW-margin/2)} ${pdfNum(tapeBottom)} l S\n`;
+  c+='0 0 0 rg\n';
+
+  frames.forEach((frame,index)=>{
+    const x=margin+index*frameW+frameW/2;
+    bits.forEach((bit,bitIndex)=>{
+      // Leave a central gap for the sprocket after the fourth channel.
+      const slot=bitIndex<4?bitIndex:bitIndex+1;
+      const y=tapeBottom-rowStep*(slot+0.5);
+      if((frame>>bit)&1)c+=pdfCircle(x,y,holeR,true);
+    });
+    const sprocketY=tapeBottom-rowStep*4.5;
+    c+=pdfCircle(x,sprocketY,sprocketR,true);
+  });
+  c+='Q\n';
+
+  const stream=c;
+  const objects=[];
+  objects[1]='<< /Type /Catalog /Pages 2 0 R >>';
+  objects[2]='<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
+  objects[3]=`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pdfNum(pageW)} ${pdfNum(pageH)}] /Contents 4 0 R /Resources << >> >>`;
+  objects[4]=`<< /Length ${stream.length} >>\nstream\n${stream}endstream`;
+
+  let pdf='%PDF-1.4\n';
+  const offsets=[0];
+  for(let i=1;i<=4;i++){
+    offsets[i]=pdf.length;
+    pdf+=`${i} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+  const xref=pdf.length;
+  pdf+='xref\n0 5\n0000000000 65535 f \n';
+  for(let i=1;i<=4;i++)pdf+=String(offsets[i]).padStart(10,'0')+' 00000 n \n';
+  pdf+=`trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+
+  if(scale<1)setStatus(`Banner was very long, so it was scaled to fit one continuous PDF page (${frames.length} columns).`);
+  return new Blob([pdf],{type:'application/pdf'});
+}
+
+function saveBannerPdf(){
+  const blob=buildBannerPdf();
+  if(!blob)return;
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=`paper-tape-banner-${els.punchMode.value}-v4.2.6.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  if(!els.status.textContent.includes('scaled'))setStatus(`Saved ${frames.length} tape columns as a one-page banner PDF with no page breaks.`);
+}
+
+function stopScrollingBanner(){
+  bannerScrolling=false;
+  bannerAnimating=false;
+  if(bannerAnimationId)cancelAnimationFrame(bannerAnimationId);
+  bannerAnimationId=0;
+  bannerLastTime=0;
+  els.scrollBannerBtn.textContent='Start Scrolling Banner';
+}
+
+function scrollingBannerStep(time){
+  if(!bannerAnimating)return;
+
+  const maxScroll=Math.max(0,els.tapeShell.scrollWidth-els.tapeShell.clientWidth);
+  if(maxScroll<=0){
+    stopScrollingBanner();
+    setStatus('The tape already fits in the window; there is nothing to scroll.');
+    return;
+  }
+
+  if(!bannerLastTime){
+    bannerLastTime=time;
+    bannerPosition=Math.max(0,Math.min(maxScroll,els.tapeShell.scrollLeft));
+  }
+
+  const dt=Math.min(.1,(time-bannerLastTime)/1000);
+  bannerLastTime=time;
+  const speed=Number(els.bannerSpeed.value)||45;
+  bannerPosition += speed*dt;
+
+  if(els.wrapBanner && els.wrapBanner.checked){
+    // Keep an independent cyclic position. This never enters the stop-at-end path.
+    if(bannerPosition>=maxScroll){
+      bannerPosition = bannerPosition % maxScroll;
+      els.tapeShell.scrollLeft=0;
+    }
+    els.tapeShell.scrollLeft=bannerPosition;
+    bannerAnimationId=requestAnimationFrame(scrollingBannerStep);
+    return;
+  }
+
+  if(bannerPosition>=maxScroll){
+    bannerPosition=maxScroll;
+    els.tapeShell.scrollLeft=maxScroll;
+    stopScrollingBanner();
+    setStatus('Scrolling banner reached the end.');
+    return;
+  }
+
+  els.tapeShell.scrollLeft=bannerPosition;
+  bannerAnimationId=requestAnimationFrame(scrollingBannerStep);
+}
+
+function toggleScrollingBanner(){
+  if(bannerAnimating){
+    stopScrollingBanner();
+    setStatus('Scrolling banner paused.');
+    return;
+  }
+  if(els.tapeShell.scrollWidth<=els.tapeShell.clientWidth){
+    setStatus('The tape already fits in the window; reduce Zoom or punch a longer message to use Scrolling Banner.');
+    return;
+  }
+  els.followEnd.checked=false;
+  bannerPosition=Math.max(0,Math.min(els.tapeShell.scrollWidth-els.tapeShell.clientWidth,els.tapeShell.scrollLeft));
+  bannerAnimating=true;
+  bannerScrolling=true;
+  bannerLastTime=0;
+  els.scrollBannerBtn.textContent='Pause Scrolling Banner';
+  bannerAnimationId=requestAnimationFrame(scrollingBannerStep);
+  setStatus(els.wrapBanner && els.wrapBanner.checked ? 'Scrolling banner running continuously with Wrap Around enabled.' : 'Scrolling banner running; it will stop at the end.');
+}
+
+$('punchMessageBtn').addEventListener('click',punchMessage);
+$('clearMessageBtn').addEventListener('click',()=>{
+  els.message.value='';
+  els.message.focus();
+  renderPrintReport();
+  setStatus('Message box cleared. Punched tape was not changed.');
+});
+$('readBtn').addEventListener('click',readTape);
+$('readBtnDecode').addEventListener('click',readTape);
+$('clearBtn').addEventListener('click',clearTape);
+$('applyFrameBtn').addEventListener('click',applyFrame);
+$('nextBtn').addEventListener('click',nextFrame);
+$('backBtn').addEventListener('click',back);
+$('forwardBtn').addEventListener('click',forward);
+$('insertBtn').addEventListener('click',insertFrame);
+$('deleteBtn').addEventListener('click',deleteFrame);
+$('saveMessageBtn').addEventListener('click',saveMessage);
+els.loadMessageFile.addEventListener('change',()=>{
+  const file=els.loadMessageFile.files[0];
+  if(file)loadMessage(file);
+});
+$('saveBtn').addEventListener('click',saveTape);
+els.bannerPdfBtn.addEventListener('click',saveBannerPdf);
+els.scrollBannerBtn.addEventListener('click',toggleScrollingBanner);
+
+$('printBtn').addEventListener('click',()=>{
+  renderPrintReport();
+  requestAnimationFrame(()=>window.print());
+});
+
+els.manual.addEventListener('change',()=>{
+  if(els.manual.checked)els.parity.value='none';
+  ensureFrame();
+  manualPattern=frames[currentFrame]||0;
+  renderAll(false);
+  setStatus(els.manual.checked
+    ? 'Manual Mode enabled. All eight channels are independent.'
+    : 'Manual Mode disabled.');
+});
+
+els.parity.addEventListener('change',()=>{
+  if(els.punchMode.value==='visual')return;
+  normalizeFramesForParity();
+  renderAll(false);
+  setStatus(els.parity.value==='none'
+    ? 'No parity selected: automatic Channel 8 punches cleared.'
+    : `${els.parity.value.toUpperCase()} parity applied to all frames.`);
+});
+
+
+els.punchMode.addEventListener('change',()=>{
+    if(els.punchMode.value==='ascii' && els.decoded.value.startsWith('Visual letter punch mode')) { els.decoded.value=''; }
+  updateModeControls();
+  punchMessage();
+});
+
+els.channel8Top.addEventListener('change',()=>renderAll(false));
+els.interpretAscii.addEventListener('change',updateReadouts);
+els.loadFile.addEventListener('change',()=>{
+  const file=els.loadFile.files[0];
+  if(file)loadTape(file);
+});
+
+[
+  els.printFrameNumbers,
+  els.printCharacters,
+  els.printHex,
+  els.printAscii,
+  els.printParity
+].forEach(control=>control.addEventListener('change',renderPrintReport));
+
+
+if(els.goBeginningBtn){
+  els.goBeginningBtn.addEventListener('click',()=>{
+    if(bannerAnimating)stopScrollingBanner();
+    if(els.followEnd)els.followEnd.checked=false;
+    goToTapeBeginning();
+    bannerPosition=0;
+    setStatus('Tape moved to the beginning.');
+  });
+}
+
+els.zoom.addEventListener('change',()=>{
+  els.tape.style.setProperty('--scale',els.zoom.value);
+});
+
+function moveTapeView(direction){
+  stopScrollingBanner();
+  // Manual navigation should not immediately snap back to the end.
+  els.followEnd.checked=false;
+  const step=Math.max(120,Math.round(els.tapeShell.clientWidth*0.6));
+  els.tapeShell.scrollBy({left:direction*step,behavior:'smooth'});
+}
+
+els.tapeBackBtn.addEventListener('click',()=>moveTapeView(-1));
+els.tapeForwardBtn.addEventListener('click',()=>moveTapeView(1));
+
+els.tapeShell.addEventListener('wheel',event=>{
+  if(Math.abs(event.deltaY)>Math.abs(event.deltaX)){
+    event.preventDefault();
+    els.tapeShell.scrollLeft+=event.deltaY;
+  }
+},{passive:false});
+
+let dragging=false;
+let startX=0;
+let startScroll=0;
+
+els.tapeShell.addEventListener('mousedown',event=>{
+  if(event.target.closest('button'))return;
+  dragging=true;
+  startX=event.pageX;
+  startScroll=els.tapeShell.scrollLeft;
+});
+
+window.addEventListener('mousemove',event=>{
+  if(!dragging)return;
+  els.tapeShell.scrollLeft=startScroll-(event.pageX-startX);
+});
+
+window.addEventListener('mouseup',()=>{dragging=false});
+window.addEventListener('beforeprint',renderPrintReport);
+
+renderAsciiChart();
+updateModeControls();
+punchMessage();
+})();
+</script>
+</body>
+</html>
